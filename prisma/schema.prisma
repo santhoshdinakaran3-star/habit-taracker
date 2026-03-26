@@ -1,0 +1,110 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums for strict typing
+enum Category {
+  HEALTH
+  STUDY
+  CAREER
+  MIND
+  PERSONAL
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum Frequency {
+  DAILY
+  WEEKLY
+}
+
+enum HabitStatus {
+  COMPLETED
+  PARTIAL
+  SKIPPED
+  MISSED
+}
+
+model Habit {
+  id          String    @id @default(uuid())
+  name        String
+  category    Category
+  priority    Priority
+  frequency   Frequency
+  target      String    // e.g., "30 min", "1 hr", "Yes/No"
+  dailyGoal   Int?      // Optional: numeric goal for progress bars (e.g. 30 for minutes)
+  unit        String?   // e.g., "min", "pages", "liters"
+  monthlyGoal String?
+  yearlyGoal  String?
+  
+  createdAt   DateTime  @default(now())
+  archived    Boolean   @default(false)
+  color       String    @default("#7c3aed")
+
+  entries     HabitEntry[]
+}
+
+model DayLog {
+  id          String   @id @default(uuid())
+  date        DateTime @unique // Store as YYYY-MM-DD midnight
+  isWorkingDay Boolean @default(true)
+  
+  // Custom Daily Inputs
+  mood        String?  // Emoji or text
+  energy      Int?     // 1-5
+  focus       Int?     // 1-5
+  stress      Int?     // 1-5
+  sleepHours  Float?
+  screenTime  Int?     // In minutes
+  steps       Int?
+  water       Int?     // In ml or glasses
+  
+  customField1 String?
+  customField2 String?
+
+  // Reflection stored as JSON
+  reflection  Json?
+  
+  // Flattened fields removed in favor of JSON
+  // wentWell    String?
+  // notWell     String?
+  // distraction String?
+  // win         String?
+  // improve     String?
+  
+  // Auto-calculated summary
+  productivityScore Int? @default(0)
+  completionPercent Int? @default(0)
+  
+  entries     HabitEntry[]
+}
+
+model HabitEntry {
+  id          String      @id @default(uuid())
+  date        DateTime    // Needed for easy querying
+  
+  habitId     String
+  habit       Habit       @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  
+  dayLogId    String
+  dayLog      DayLog      @relation(fields: [dayLogId], references: [id], onDelete: Cascade)
+  
+  status      HabitStatus
+  value       Int?        // Actual value achieved (e.g., 20 mins)
+  notes       String?     // "Missed because..."
+
+  @@unique([habitId, date])
+}

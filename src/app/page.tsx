@@ -1,66 +1,45 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { getHabits, getDayLog } from "@/app/actions";
+import DailyDashboard from "@/components/DailyDashboard";
+import { Habit, DayLog, HabitEntry, HabitStatus, Category, Frequency, Priority } from "@/types/frontend";
 
-export default function Home() {
+export default async function Home() {
+  const habitsData = await getHabits();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const dayLogData = await getDayLog(today);
+
+  // Map to safe types (Prisma Dates map to JS Dates, which are fine for Server -> Client component props in current Next.js 
+  // BUT to be ultra safe and avoid 'Module not found' if types leak, we cast or ensure structure)
+
+  // Note: Server Components can pass Date objects to Client Components in recent Next.js versions.
+  // The error 'Module not found' was specifically about .prisma/client/index-browser.
+
+  // However, ensuring we strictly treat these as our Frontend types helps.
+
+  const safeHabits: Habit[] = habitsData.map(h => ({
+    ...h,
+    // Enumerations in Prisma match the strings in our frontend types, so coercion is safe
+    category: h.category as unknown as Category,
+    priority: h.priority as unknown as Priority,
+    frequency: h.frequency as unknown as Frequency,
+  }));
+
+  const safeDayLog: (DayLog & { entries: HabitEntry[] }) | null = dayLogData ? {
+    ...dayLogData,
+    entries: dayLogData.entries.map(e => ({
+      ...e,
+      status: e.status as unknown as HabitStatus
+    }))
+  } : null;
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="container" style={{ padding: "2rem 1rem" }}>
+      <DailyDashboard
+        initialHabits={safeHabits}
+        initialDayLog={safeDayLog}
+        date={today}
+      />
+    </main>
   );
 }
